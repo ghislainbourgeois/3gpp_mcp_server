@@ -83,10 +83,10 @@ def _parse_with_python_docx(pdocx: Path) -> dict[str, Any]:
     """Parse a .docx file using python-docx library."""
     try:
         from docx import Document
-    except ImportError:
+    except ImportError as e:
         raise ImportError(
             "python-docx is required for parsing. Install with: pip install python-docx"
-        )
+        ) from e
 
     doc = Document(str(pdocx))
 
