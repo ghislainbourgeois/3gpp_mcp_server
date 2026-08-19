@@ -542,6 +542,37 @@ def create_server() -> Server:
                     "required": ["spec_number"],
                 },
             ),
+            Tool(
+                name="semantic_search_specs",
+                description=(
+                    "Perform a semantic search across all 3GPP specifications. "
+                    "Finds relevant sections based on meaning rather than exact keyword matches.\n\n"
+                    "Use this when you have a general question or concept and aren't sure which spec or section contains the answer."
+                ),
+                inputSchema={
+                    "type": "object",
+                    "properties": {
+                        "query": {
+                            "type": "string",
+                            "description": "The semantic search query (e.g., 'How is a PDU session established?')",
+                        },
+                        "series": {
+                            "type": "string",
+                            "description": "Optional series filter, e.g., '23_series'",
+                        },
+                        "release": {
+                            "type": "string",
+                            "description": "Optional release filter, e.g., '18'",
+                        },
+                        "limit": {
+                            "type": "integer",
+                            "description": "Maximum number of results to return. Default: 10",
+                            "default": 10,
+                        },
+                    },
+                    "required": ["query"],
+                },
+            ),
         ]
 
     @server.call_tool()  # type: ignore[untyped-decorator]
@@ -558,8 +589,11 @@ def create_server() -> Server:
                 return await _handle_search_spec_section(arguments)
             case "search_in_series":
                 return await _handle_search_in_series(arguments)
-            case "search_cached_specs":
+            case "search_cached_specs" | "semantic_search_specs":
+                return await _handle_semantic_search(arguments)
                 return await _handle_search_cached_specs(arguments)
+            case "semantic_search_specs":
+                return await _handle_semantic_search(arguments)
             case "get_spec_info":
                 return await _handle_get_spec_info(arguments)
             case "list_available_specs":
@@ -640,6 +674,13 @@ async def _handle_get_spec(arguments: dict[str, Any]) -> list[Any]:
 
             text = parsed["text"]
             sections = parsed.get("sections", [])
+
+            # Automatic indexing
+            try:
+                from .vector_store import get_vector_store
+                get_vector_store().index_spec(spec_number, cache_entry.release, sections)
+            except Exception as e:
+                logger.error("Failed to index spec %s: %s", spec_number, e)
 
             result = {
                 "spec_number": spec_number,
@@ -759,6 +800,13 @@ async def _handle_search_spec_section(arguments: dict[str, Any]) -> list[Any]:
 
             parsed = parse_docx(str(docx_path))
             sections = parsed.get("sections", [])
+            # Automatic indexing
+            try:
+                from .vector_store import get_vector_store
+                get_vector_store().index_spec(spec_number, cache_entry.release, sections)
+            except Exception as e:
+                logger.error("Failed to index spec %s: %s", spec_number, e)
+
             pattern = _compile_query(query)
 
             matched = _search_sections_by_match(sections, pattern, max_matches)
@@ -1228,6 +1276,22 @@ async def _handle_get_related_specs(arguments: dict[str, Any]) -> list[Any]:
 # ---------------------------------------------------------------------------
 # Error helpers
 # ---------------------------------------------------------------------------
+
+
+async def _handle_semantic_search(arguments: dict[str, Any]) -> list[Any]:
+    """Handle the semantic_search_specs tool call."""
+    query: str = arguments["query"]
+    series: str | None = arguments.get("series")
+    release: str | None = arguments.get("release")
+    limit: int = arguments.get("limit", 10)
+
+    try:
+        from .vector_store import get_vector_store
+        results = get_vector_store().search(query, series=series, release=release, limit=limit)
+        return [{"type": "text", "text": str(results)}]
+    except Exception as e:
+        logger.exception("Error in semantic_search_specs")
+        return [{"type": "text", "text": f"Error: {type(e).__name__}: {e}"}]
 
 def _error_spec_not_found(e: SpecNotFoundError) -> list[Any]:
     """Format a SpecNotFoundError with actionable guidance."""

@@ -15,8 +15,16 @@ from .releases import (
     discover_versions_for_spec,
     get_releases_for_search,
 )
+from .vector_store import VectorStore
 
 logger = logging.getLogger(__name__)
+_vector_store: VectorStore | None = None
+
+def get_vector_store() -> VectorStore:
+    global _vector_store
+    if _vector_store is None:
+        _vector_store = VectorStore()
+    return _vector_store
 
 # HTTP configuration
 HEAD_TIMEOUT = 10
@@ -234,6 +242,10 @@ def download_spec(
             )
             cache_spec(entry)
             logger.info("Downloaded and cached: %s (%d bytes)", filename, file_size)
+
+            # We don't trigger indexing here because download_spec only knows about the .zip file.
+            # Indexing requires the extracted .docx content.
+            # The caller (likely server.py) should handle indexing after parsing.
             return entry
 
         except SpecDownloadError:

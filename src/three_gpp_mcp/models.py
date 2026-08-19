@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -327,7 +327,7 @@ SERIES_INFO: dict[str, dict[str, str]] = {
 }
 
 
-class ReleaseStatus(str, Enum):
+class ReleaseStatus(StrEnum):
     FROZEN = "frozen"
     OPEN = "open"
 

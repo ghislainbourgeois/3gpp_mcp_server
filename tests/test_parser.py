@@ -1,5 +1,6 @@
 """Tests for parser module."""
 
+import contextlib
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -116,10 +117,8 @@ class TestSearchInSpec:
         Path(f.name).unlink()
 
     def test_search_file_not_found(self) -> None:
-        try:
+        with contextlib.suppress(FileNotFoundError):
             search_in_spec("/nonexistent/file.txt", "query")
-        except FileNotFoundError:
-            pass
 
 
 class TestSectionTuple:
@@ -225,30 +224,24 @@ class TestGetSectionByNumber:
         Path(f.name).unlink()
 
     def test_file_not_found(self) -> None:
-        try:
+        with contextlib.suppress(FileNotFoundError):
             get_section_by_number("/nonexistent/file.docx", "5.1")
-        except FileNotFoundError:
-            pass
 
 
 class TestGetSectionRange:
     """Tests for get_section_range."""
 
     def test_file_not_found(self) -> None:
-        try:
+        with contextlib.suppress(FileNotFoundError):
             get_section_range("/nonexistent/file.docx", "5.1", "5.5")
-        except FileNotFoundError:
-            pass
 
 
 class TestGetSpecToc:
     """Tests for get_spec_toc."""
 
     def test_file_not_found(self) -> None:
-        try:
+        with contextlib.suppress(FileNotFoundError):
             get_spec_toc("/nonexistent/file.docx")
-        except FileNotFoundError:
-            pass
 
     def test_returns_toc_structure(self) -> None:
         with tempfile.NamedTemporaryFile(
